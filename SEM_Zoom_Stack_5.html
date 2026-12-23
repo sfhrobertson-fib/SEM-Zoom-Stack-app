@@ -1,0 +1,314 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SEM Zoom Stack</title>
+<style>
+:root{--bg:#f4f4f2;--fg:#1d1d1d;--card:#fff;--bd:#d6d6d2;--ac:#176a8c;--mu:#666;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171a;--fg:#e8e8e6;--card:#212427;--bd:#393d41;--ac:#5bb7dc;--mu:#9a9fa3}}
+:root[data-theme="dark"]{--bg:#15171a;--fg:#e8e8e6;--card:#212427;--bd:#393d41;--ac:#5bb7dc;--mu:#9a9fa3}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+[hidden]{display:none!important}*{box-sizing:border-box}body{min-height:100vh;margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:12px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr) 280px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px}
+h1{font-size:17px;margin:0 0 4px}h2{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu)}
+canvas#c{width:100%;background:#000;border-radius:6px;display:block;touch-action:none;cursor:grab}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
+input[type=number],select{width:90px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:5px;padding:3px 5px}
+input[type=range]{flex:1}button{background:var(--ac);color:#fff;border:0;border-radius:6px;padding:6px 11px;cursor:pointer;font:inherit}
+button.s{background:var(--bg);color:var(--fg);border:1px solid var(--bd)}button.on{outline:2px solid var(--ac)}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
+#list{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.it{flex:0 0 138px;border:2px solid var(--bd);border-radius:8px;padding:4px;font-size:11px;cursor:pointer}.it.sel{border-color:var(--ac)}
+.it img{width:100%;height:70px;object-fit:cover;border-radius:4px;display:block;background:#000}
+.it .f{margin:3px 0;gap:3px}.it .f span{white-space:nowrap}.it input{width:72px}.src{color:var(--mu)}.src.warn{color:#c2410c;font-weight:600}.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#st{color:var(--mu);font-size:12px;min-height:18px}#out img,#out video{max-width:100%;border-radius:6px;margin-top:6px}
+</style></head><body><main>
+<div>
+ <div class="card"><h1>SEM zoom stack</h1>
+  <div id="st">Drag &amp; drop TIFF files anywhere on this page, or use the file button (multiple files or a multi-page TIFF). Uncompressed 8/16-bit TIFFs decode natively; others use the browser decoder.</div>
+  <div class="row"><input type="file" id="f" multiple accept=".tif,.tiff,image/*">
+   <button class="s on" id="vA">Align</button><button class="s" id="vP">Preview</button></div>
+  <canvas id="c" tabindex="0"></canvas>
+  <div class="row" id="alRow"><label style="flex:1">Overlay<input type="range" id="op" min="0" max="100" value="50"></label>
+   <label style="flex:1">Zoom<input type="range" id="akr" min="1.2" max="20" step="0.1" value="3"><b id="akv" style="min-width:34px;text-align:right">3×</b></label><select id="ak"><option value="">presets</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
+  <div class="row" id="plRow" hidden><button id="pp">Pause</button><input type="range" id="sc" min="0" max="1000" value="0" style="flex:1"></div>
+  <div id="st2" style="font-size:12px;color:var(--mu)">Align: drag image N over image N-1 (arrow keys nudge, shift = ×10).</div>
+ </div>
+ <div class="card" style="margin-top:12px"><h2 style="display:flex;justify-content:space-between;align-items:center">Timeline: drag cards or use ◀ ▶ to reorder<button class="s" id="sortm" style="padding:2px 8px;text-transform:none">Sort by mag</button></h2><div id="list"></div></div>
+</div>
+<div>
+ <div class="card"><h2>Timing &amp; motion</h2>
+  <label>Hold per image (s)<input type="number" id="hold" value="0.8" min="0" step="0.1"></label>
+  <label>Transition (s)<input type="number" id="trans" value="2.5" min="0.2" step="0.1"></label>
+  <label>Motion<select id="mode"><option value="z">Zoom into target</option><option value="p">Pan, then zoom</option></select></label>
+  <label>Direction<select id="dir"><option value="in">Zoom in</option><option value="out">Zoom out</option><option value="both">In then out</option></select></label>
+  <label>Easing<select id="ez"><option value="s">Smooth</option><option value="l">Linear</option></select></label>
+  <label>Crossfade<select id="xf"><option value=".5">Wide</option><option value=".25" selected>Medium</option><option value=".05">Short</option></select></label>
+ </div>
+ <div class="card" style="margin-top:12px"><h2>Export</h2>
+  <label>Width (px)<select id="ew"><option>384</option><option selected>512</option><option>768</option><option>1024</option><option>1280</option></select></label>
+  <label>Frame rate (fps)<input type="number" id="fps" value="20" min="5" max="60"></label>
+  <div class="row"><button id="bg">Make GIF</button><button id="bv">Make video</button></div>
+  <div id="out"></div>
+ </div>
+</div></main>
+<script>
+const $=s=>document.querySelector(s),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+let imgs=[],sel=0,view='A',playing=true,pt0=performance.now(),cam=null;
+const AK=()=>+$('#akr').value;
+const cv=$('#c'),ctx=cv.getContext('2d');
+const st=t=>$('#st').textContent=t;
+
+/* ---------- TIFF decoding (uncompressed, 8/16-bit, gray/RGB, multipage) ---------- */
+function tiffDecode(buf){
+ const dv=new DataView(buf),le=dv.getUint16(0)==0x4949;
+ const u16=o=>dv.getUint16(o,le),u32=o=>dv.getUint32(o,le);
+ if(u16(2)!=42)throw'not TIFF';
+ let ifd=u32(4);const out=[];
+ while(ifd&&ifd<buf.byteLength&&out.length<500){
+  const n=u16(ifd),t={};
+  for(let i=0;i<n;i++){const e=ifd+2+i*12,tag=u16(e),ty=u16(e+2),cnt=u32(e+4),sz=[1,1,1,2,4,8,1,1,2,4][ty]||1,o=sz*cnt>4?u32(e+8):e+8,v=[];
+   for(let k=0;k<cnt&&k<200000;k++)v.push(sz==1?dv.getUint8(o+k):sz==2?u16(o+2*k):sz==4?u32(o+4*k):0);t[tag]=v}
+  ifd=u32(ifd+2+n*12);const c=decIFD(buf,dv,le,t);
+  c.meta=[270,34118,34682,50431,65449].map(k=>t[k]?new TextDecoder('latin1').decode(Uint8Array.from(t[k])):'').join('\n');out.push(c);
+ }
+ return out}
+function decIFD(buf,dv,le,t){
+ const g=(k,d)=>t[k]?t[k][0]:d,w=g(256),h=g(257),bps=g(258,8),comp=g(259,1),ph=g(262,1),spp=g(277,1),by=bps/8;
+ if(comp!=1)throw'compressed TIFF';if(by!=1&&by!=2)throw'bit depth';
+ const row=w*spp*by,raw=new Uint8Array(row*h);let p=0;
+ t[273].forEach((o,i)=>{const len=Math.max(0,Math.min(t[279]?t[279][i]:1e12,row*h-p,buf.byteLength-o));raw.set(new Uint8Array(buf,o,len),p);p+=len});
+ const rv=new DataView(raw.buffer),val=i=>by==1?raw[i]:rv.getUint16(i*2,le);let mx=255;
+ if(by==2){mx=1;for(let i=0;i<w*h*spp;i++)mx=Math.max(mx,val(i))}
+ const k=255/mx,c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d'),id=x.createImageData(w,h),d=id.data;
+ for(let i=0;i<w*h;i++){let r,gg,b;
+  if(ph==3&&t[320]){const j=val(i),n=t[320].length/3;r=t[320][j]>>8;gg=t[320][n+j]>>8;b=t[320][2*n+j]>>8}else if(spp>=3){r=val(i*spp)*k;gg=val(i*spp+1)*k;b=val(i*spp+2)*k}else{r=gg=b=val(i*spp)*k;if(ph==0)r=gg=b=255-r}
+  d[4*i]=r;d[4*i+1]=gg;d[4*i+2]=b;d[4*i+3]=255}
+ x.putImageData(id,0,0);return c}
+
+/* ---------- metadata: magnification (x) and pixel size (nm) ---------- */
+const num=v=>{const n=parseFloat(String(v).replace(/[ ,]/g,''));return n>0?n:null};
+const tidy=v=>+v.toPrecision(6);
+function readMeta(text,w){
+ const key=k=>{const m=text.match(new RegExp('^'+k+'[ \\t]*=[ \\t]*([0-9.eE+-]+)','mi'));return m?num(m[1]):null};
+ let px=null,mag=null,ref=null,m;
+ /* Thermo Fisher / FEI: metres; mag = display width / horizontal field width */
+ const pw=key('PixelWidth')||key('PixelSizeX'),hfw=key('HorFieldsize')||key('HFW'),cw=key('MagCanvasRealWidth');
+ if(pw&&pw<1e-3)px=pw*1e9;else if(hfw&&hfw<1)px=hfw*1e9/w;
+ if(cw&&(hfw||px))mag=cw/(hfw||px*w*1e-9);
+ /* Zeiss and others: written out with a unit */
+ if(!px&&(m=text.match(/pixel ?size(?: ?x)?\s*[=:]\s*([\d.]+)\s*(pm|nm|µm|\u00b5m|um)/i)))px=+m[1]*({pm:.001,nm:1}[m[2].toLowerCase()]||1000);
+ /* any "Mag = 3.50 K X", "Magnification=3500", "mag 3 500 x" */
+ if(!mag&&(m=text.match(/(?:\b|_)mag(?:nification)?\b[ \t]*[=:]?[ \t]*(\d[\d ,]*(?:\.\d+)?)[ \t]*(k)?[ \t]*[x×]?(?![\w.])/i)))mag=num(m[1])*(m[2]?1000:1);
+ mag=mag?tidy(mag):null;px=px?tidy(px):null;
+ if(mag&&px)ref=mag*px*w; /* links mag and pixel size for this image */
+ return{mag,px,ref}}
+function nameMag(n){const m=n.match(/(\d+(?:\.\d+)?)\s*(k?)\s*[x×](?![a-z0-9])/i)||n.match(/(?:^|[_\s(-])[x×](\d+(?:\.\d+)?)(k?)(?![a-z0-9])/i);return m?+m[1]*(m[2]?1000:1):null}
+/* red scale bar (Keyence style): length in px between the centres of its end ticks */
+function findBar(c){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data;
+ const red=(x,y)=>{const i=4*(y*W+x);return d[i]>190&&d[i+1]<80&&d[i+2]<80};
+ let open=[],best=null;
+ for(let y=0;y<=H;y++){const next=[];
+  if(y<H)for(let x=0;x<W;x++){if(!red(x,y))continue;const x0=x;while(x+1<W&&red(x+1,y))x++;
+   if(x-x0<60)continue;const o=open.find(o=>Math.abs(o.x0-x0)<=2&&Math.abs(o.x1-x)<=2);
+   next.push(o?{...o,n:o.n+1}:{x0,x1:x,y,n:1})}
+  for(const o of open)if(!next.some(q=>q.y==o.y&&q.x0==o.x0)){const L=o.x1-o.x0+1;
+   if(o.n>=3&&o.n<L/10&&(!best||L>best.L))best={...o,L}}
+  open=next}
+ if(!best)return null;
+ const tall=x=>{let a=best.y,b=best.y;while(a>0&&red(x,a-1))a--;while(b<H-1&&red(x,b+1))b++;return b-a+1>best.n+3};
+ let t=0;while(t<20&&tall(best.x0+t))t++;
+ /* picture of the label under the bar, so its value can be checked */
+ const k=document.createElement('canvas'),lh=Math.round(best.L*.32);k.width=best.L;k.height=lh;
+ k.getContext('2d').drawImage(c,best.x0,best.y+best.n+8,best.L,lh,0,0,best.L,lh);
+ return{len:best.L-t,label:k.toDataURL(),val:1,unit:'mm',ok:false}}
+/* burnt-in black data bar (JEOL style): reads "x1,000", the white scale bar and its "10µm" label */
+const GLYPHS=[["x","11110011101111011110111101111001110011000011111100001111100000011110000001111000001111100000110111000111001100111101111111110111111111001111"],["1","00001100000011110000111111000011111100000000110000000011000000001100000000110000000011000000001100000000110000011111111111111111111111111111"],["0","00011110000011111100011111111001100001101110000111110000001111000000111100000011110000001111100001110110000110011111111000111111000001111000"],["µ","11110111101111011110011100111000110011100011001110001100111000110011100011001110001111111100111111110011000000001100000000110000000011000000"],["m","11111111001111111110111111111011111101101101110110110110011011011001101101100110110110011011011001101101110110111111111111111111111111111111"],["0","00011111000011111110011100111011100001111100000011110000001111000000111100000011110000001111000000111110000111011100111001111111000011111000"],["1","00011100000111110000111111000011001100000000110000000011000000001100000000110000000011000000001100000000110000000011000011111111111111111111"],["2","00011111000011111110011100111111100000110000000011000000011100000011100000011100000011100000011100000111100000111100001111111111111111111111"],["3","00111111000111111110011000111000000001100000000110000011111000001111000000111110000000011100000000110000000011110000111111111111100111111100"],["4","00000111100000011110000011111000011111100001111110001110111001110011100111001110111000111011111111111111111111000000111000001111110000111111"],["5","01111111100111111110011100000001100000000111111000011111110001111111100000000111000000001100000000110000000111111000111111111111100111111100"],["6","00001111110001111111001111000001110000000110000000111011110011111111101111100111111000011111100000111110000011011100011100111111100001111100"],["7","11111111111111111111110000011100000001110000000111000000111000000011100000001100000001110000000111000000011000000011100000001110000000110000"],["8","00111111000111111110111100111111100001111110000111011100111000111111000111111110111000011111100001111100000011111100111101111111100011111100"],["9","00111111000111111110111100111011100001111110000111111000011101111111110011111111000111011100000001110000001110000011110011111110001111110000"],["x","01110011101111001111111100111001110011100011111100000111100000011110000001111000001111110000111111000111001110111100111111110011111111001111"],["n","01101110001111111100111111111001111011100111000110011000011001100001100110000110011000011001100001100111000110111100111111111011111111001111"],["m","11011011001111111110111111111011101111101110110110110011011011001101101100110110110011011011001101101100110110111011111111101111111110111111"],["k","11110000001111000000011100000001110000000111011110011101111001111111000111110000011111000001111100000111111000011101110011110111111111001111"],["µ","11100111101110011110011000011001100001100110000110011000011001100001100110001110011111111101111111110111110000011000000001100000000010000000"]];
+function findDataBar(c){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data;
+ let top=H;for(;top>0;top--){let n=0;for(let x=0;x<W;x++)if(d[4*((top-1)*W+x)]<60)n++;if(n<W/2)break}
+ const h=H-top;if(h<H*.03||h>H*.2)return null;
+ const on=new Uint8Array(W*h);for(let i=0;i<W*h;i++)on[i]=d[4*(top*W+i)]>128;
+ /* connected white shapes */
+ const seen=new Uint8Array(W*h),S=[];
+ for(let i=0;i<W*h;i++){if(!on[i]||seen[i])continue;let x0=W,x1=0,y0=h,y1=0,n=0;const q=[i];seen[i]=1;
+  while(q.length){const p=q.pop(),x=p%W,y=p/W|0;n++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+   for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const a=x+u,b=y+v,j=b*W+a;if(a>=0&&a<W&&b>=0&&b<h&&on[j]&&!seen[j]){seen[j]=1;q.push(j)}}}
+  S.push({x0,x1,y0,y1,w:x1-x0+1,h:y1-y0+1,n})}
+ const bar=S.filter(s=>s.w>W*.03&&s.w>3*s.h&&s.n>.9*s.w*s.h).sort((a,b)=>b.w-a.w)[0];if(!bar)return null;
+ const text=S.filter(s=>s!=bar&&s.h>3),tall=text.map(s=>s.h).filter(v=>v>h*.15).sort((a,b)=>a-b),u=tall[tall.length>>1];if(!u)return null;
+ const read=(x0,x1,y0,y1)=>{let a=x1,b=x0,t=y1,z=y0;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(on[y*W+x]){a=Math.min(a,x);b=Math.max(b,x);t=Math.min(t,y);z=Math.max(z,y)}
+  if(z-t+1<u*.55)return',';
+  const bits=[];for(let j=0;j<14;j++)for(let i=0;i<10;i++){let s=0;for(let q=0;q<9;q++){const x=a+Math.floor((i+(q%3+.5)/3)*(b-a+1)/10),y=t+Math.floor((j+((q/3|0)+.5)/3)*(z-t+1)/14);s+=on[y*W+x]}bits.push(s>=4?'1':'0')}
+  let best='?',bd=40;for(const[ch,g]of GLYPHS){let n=0;for(let k=0;k<140;k++)if(g[k]!=bits[k])n++;if(n<bd){bd=n;best=ch}}return best};
+ /* rows, then words; touching letters are split using the fixed character pitch */
+ const rows=[];for(const s of[...text].sort((a,b)=>a.y0-b.y0)){const m=(s.y0+s.y1)/2,r=rows.find(r=>m>r.y0-u*.3&&m<r.y1+u*.3);
+  if(r){r.s.push(s);r.y0=Math.min(r.y0,s.y0);r.y1=Math.max(r.y1,s.y1)}else rows.push({y0:s.y0,y1:s.y1,s:[s]})}
+ const words=[];for(const r of rows){let w=null;for(const s of r.s.sort((a,b)=>a.x0-b.x0)){
+  if(!w||s.x0-w.x1>u*.7)words.push(w={t:'',x0:s.x0,x1:s.x1,y0:r.y0,y1:r.y1});w.x1=s.x1;
+  const n=Math.max(1,Math.round((s.w+u*.24)/u));for(let k=0;k<n;k++)w.t+=read(s.x0+Math.floor(k*s.w/n),s.x0+Math.floor((k+1)*s.w/n)-1,s.y0,s.y1)}}
+ let mag=null,val=null,unit='µm',mw,lw;
+ for(const w of words){let m;if(m=w.t.match(/^x(\d[\d,]*)(k?)$/)){mag=num(m[1])*(m[2]?1000:1);mw=w}
+  if(m=w.t.match(/^(\d+)(µm|nm|mm)$/)){val=+m[1];unit=m[2];lw=w}}
+ if(!mag&&!lw)return null;
+ /* picture of what was read, for checking */
+ const parts=[mw,{x0:bar.x0,x1:bar.x1,y0:bar.y0,y1:bar.y1},lw].filter(Boolean),k=document.createElement('canvas');
+ k.width=parts.reduce((s,p)=>s+p.x1-p.x0+21,0);k.height=Math.round(u*1.4);const g=k.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,k.width,k.height);
+ let at=10;for(const p of parts){const pw=p.x1-p.x0+1,ph=p.y1-p.y0+1;g.drawImage(c,p.x0,top+p.y0,pw,ph,at,(k.height-ph)/2,pw,ph);at+=pw+20}
+ const ok=!!(mag&&val&&Math.abs(mag*val*{mm:1e6,'µm':1e3,nm:1}[unit]*W/bar.w/1.2e8-1)<.05); /* JEOL: field width = 120 mm / mag */
+ return{mag,len:bar.w,label:k.toDataURL(),val:val||1,unit,ok}}
+function applyBar(im){const b=im.bar,px=tidy(b.val*{mm:1e6,'µm':1e3,nm:1}[b.unit]/b.len);
+ im.px=px;im.ref=im.src=='guess'?null:im.mag*px*im.w}
+function setMag(im,v){if(!(v>0))return;if(im.bar){im.mag=v;im.src='edited';im.ref=v*im.px*im.w;return}im.mag=v;im.src='edited';im.px=im.ref?tidy(im.ref/(v*im.w)):null}
+function setPx(im,v){if(!(v>0))return;delete im.bar;im.px=v;
+ const ref=im.ref||(imgs.find(o=>o.ref)||{}).ref;
+ if(ref){im.ref=ref;im.mag=tidy(ref/(v*im.w))}
+ im.src='edited'}
+
+async function load(files){
+ files=[...files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ for(const f of files){
+  try{st('Reading '+f.name+'…');const buf=await f.arrayBuffer();let cs;
+   try{cs=tiffDecode(buf)}catch(e){const bm=await createImageBitmap(new Blob([buf]));const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;c.getContext('2d').drawImage(bm,0,0);cs=[c]}
+   cs.forEach((c,j)=>{const i=imgs.length,md=readMeta(c.meta||new TextDecoder('latin1').decode(buf),c.width),nm=nameMag(f.name);
+    imgs.push({name:f.name+(cs.length>1?' #'+(j+1):''),cv:c,w:c.width,h:c.height,dx:0,dy:0,
+     mag:md.mag||nm||100*Math.pow(4,i),px:md.px,ref:md.ref,src:md.mag?'metadata':nm?'file name':'guess',th:thumb(c)});
+     const im=imgs[i];if(!im.px&&(im.bar=findBar(c)||findDataBar(c))){if(im.bar.mag){im.mag=im.bar.mag;im.src='data bar'}applyBar(im)}});
+  }catch(e){st('Could not read '+f.name+': '+e)}
+ }
+ st(imgs.length+' images loaded.');sel=Math.min(sel,imgs.length-1);resetCam();buildList();size()}
+function thumb(c){const t=document.createElement('canvas');t.width=112;t.height=Math.round(112*c.height/c.width);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.7)}
+$('#f').onchange=e=>load(e.target.files);
+
+function buildList(){const l=$('#list');l.innerHTML='';
+ imgs.forEach((im,i)=>{const d=document.createElement('div');d.className='it'+(i==sel?' sel':'');
+  d.innerHTML=`<img src="${im.th}"><div class="nm" title="${im.name}">${i+1}. ${im.name}</div><label class="f">Mag<span><input class="mg" type="number" min="0.001" step="any" value="${im.mag}"> x</span></label><label class="f">Pixel<span><input class="px" type="number" min="0.000001" step="any" value="${im.px??''}" placeholder="?"> nm</span></label>${im.bar?`<label class="f">Bar<span><input class="bv" type="number" min="0" step="any" value="${im.bar.val}" style="width:44px"><select class="bu" style="width:52px">${['mm','µm','nm'].map(u=>`<option${u==im.bar.unit?' selected':''}>${u}</option>`).join('')}</select></span></label><img src="${im.bar.label}" alt="scale bar label" style="height:auto;object-fit:contain"><div class="src${im.bar.ok?'':' warn'}">${im.bar.ok?'Pixel size from bar':'Check bar value'}</div>`:''}<div class="src${im.src=='guess'?' warn':''}">${im.src=='guess'?'Not found: check mag':im.src=='edited'?'Edited by you':'From '+im.src}</div><div style="display:flex;gap:2px"><button class="s L" style="padding:1px 5px;font-size:11px">◀</button><button class="s X" style="padding:1px 5px;font-size:11px;flex:1">remove</button><button class="s R" style="padding:1px 5px;font-size:11px">▶</button></div>`;
+  d.draggable=true;d.ondragstart=e=>{e.dataTransfer.setData('text/x-idx',i);e.dataTransfer.effectAllowed='move'};
+  d.ondragover=e=>{if(e.dataTransfer.types.includes('text/x-idx')){e.preventDefault();d.style.borderStyle='dashed'}};
+  d.ondragleave=()=>d.style.borderStyle='';
+  d.ondrop=e=>{const f=e.dataTransfer.getData('text/x-idx');if(f!==''){e.preventDefault();e.stopPropagation();move(+f,i)}};
+  d.querySelector('.L').onclick=e=>{e.stopPropagation();if(i>0)move(i,i-1)};
+  d.querySelector('.R').onclick=e=>{e.stopPropagation();if(i<imgs.length-1)move(i,i+1)};
+  d.onclick=()=>{sel=i;resetCam();buildList()};
+  d.querySelectorAll('input,label,select').forEach(el=>el.onclick=e=>e.stopPropagation());
+  d.querySelector('.mg').onchange=e=>{setMag(im,+e.target.value);resetCam();buildList()};
+  d.querySelector('.px').onchange=e=>{setPx(im,+e.target.value);resetCam();buildList()};
+  if(im.bar){const f=()=>{const v=+d.querySelector('.bv').value;if(!(v>0))return;Object.assign(im.bar,{val:v,unit:d.querySelector('.bu').value,ok:true});applyBar(im);resetCam();buildList()};
+   d.querySelector('.bv').onchange=f;d.querySelector('.bu').onchange=f}
+  d.querySelector('.X').onclick=e=>{e.stopPropagation();imgs.splice(i,1);sel=Math.max(0,Math.min(sel,imgs.length-1));resetCam();buildList();size()};
+  l.appendChild(d)})}
+
+function move(a,b){if(a==b)return;const nx=imgs[a+1],[m]=imgs.splice(a,1);imgs.splice(b,0,m);
+ [m,nx,imgs[b+1]].forEach(im=>{if(im){im.dx=0;im.dy=0}});sel=b;resetCam();buildList();st('Moved image to position '+(b+1)+'. Alignment offsets around it were reset - re-check in Align view.')}
+$('#sortm').onclick=()=>{const cur=imgs[sel];imgs.sort((a,b)=>a.mag-b.mag);imgs.forEach(im=>{im.dx=0;im.dy=0});sel=Math.max(0,imgs.indexOf(cur));resetCam();buildList();st('Sorted by magnification (low to high); offsets reset.')};
+/* drag & drop files anywhere */
+let dc=0;const dz=document.body;
+addEventListener('dragenter',e=>{if(e.dataTransfer.types.includes('Files')){dc++;dz.style.outline='3px dashed var(--ac)'}});
+addEventListener('dragleave',e=>{if(e.dataTransfer.types.includes('Files')&&--dc<=0){dc=0;dz.style.outline=''}});
+addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()});
+addEventListener('drop',e=>{dc=0;dz.style.outline='';if(e.dataTransfer.files.length){e.preventDefault();load(e.dataTransfer.files)}});
+/* ---------- geometry ---------- */
+function layout(){const L=[];imgs.forEach((im,i)=>{
+ if(!i){L.push({x:0,y:0,W:im.w,H:im.h,s:1,im});return}
+ const p=L[i-1],q=imgs[i-1],W=p.W*(im.px&&q.px?(im.px*im.w)/(q.px*q.w):q.mag/im.mag),s=W/im.w;
+ L.push({x:p.x+im.dx*p.W,y:p.y+im.dy*p.H,W,H:im.h*s,s,im})});return L}
+function resetCam(){const L=layout();cam=L[sel]?{x:L[sel].x,y:L[sel].y}:null}
+function scene(c,OW,OH,cx,cy,V,L,items){c.globalAlpha=1;c.fillStyle='#000';c.fillRect(0,0,OW,OH);c.imageSmoothingQuality='high';
+ for(const[k,al]of items){if(al<=0)continue;const l=L[k],f=OW/V,w=l.im.w*l.s*f,h=l.im.h*l.s*f;
+  c.globalAlpha=al;c.drawImage(l.im.cv,OW/2+(l.x-cx)*f-w/2,OH/2+(l.y-cy)*f-h/2,w,h)}c.globalAlpha=1}
+const ease=x=>$('#ez').value=='l'?x:.5-.5*Math.cos(Math.PI*x);
+const T=()=>({H:+$('#hold').value,T:+$('#trans').value});
+const one=()=>{const{H,T:tr}=T();return imgs.length*H+(imgs.length-1)*tr};
+const dur=()=>one()*($('#dir').value=='both'?2:1);
+function frame(c,OW,OH,u,L){
+ const n=L.length,{H,T:tr}=T(),tot=one(),d=$('#dir').value;
+ if(d=='out')u=tot-u;else if(d=='both'&&u>tot)u=2*tot-u;u=clamp(u,0,tot);
+ let i=Math.min(n-1,Math.floor(u/(H+tr))),r=u-i*(H+tr),t=i<n-1&&r>H?(r-H)/tr:0;
+ const a=L[i],b=L[Math.min(i+1,n-1)];let cx=a.x,cy=a.y,V=a.W,tz=0;
+ if(t>0){if($('#mode').value=='p'){const q=.35;if(t<q){const e=ease(t/q);cx=a.x+(b.x-a.x)*e;cy=a.y+(b.y-a.y)*e}else{cx=b.x;cy=b.y;tz=ease((t-q)/(1-q));V=a.W*Math.pow(b.W/a.W,tz)}}
+  else{tz=ease(t);V=a.W*Math.pow(b.W/a.W,tz);const f=a.W==b.W?tz:(1-V/a.W)/(1-b.W/a.W);cx=a.x+(b.x-a.x)*f;cy=a.y+(b.y-a.y)*f}}
+ const xf=+$('#xf').value,al=tz<=0?0:clamp((tz-(1-xf*2))/(xf*2));
+ const sm=al*al*(3-2*al);
+ scene(c,OW,OH,cx,cy,V,L,[[i,1],[Math.min(i+1,n-1),i<n-1?sm:0]])}
+
+/* ---------- main view ---------- */
+function size(){if(!imgs.length)return;cv.width=720;cv.height=Math.round(720*imgs[0].h/imgs[0].w)}
+function loop(now){
+ if(imgs.length){const L=layout();
+  if(view=='A'){const l=L[sel],k=AK();
+   if(sel==0)scene(ctx,cv.width,cv.height,l.x,l.y,l.W,L,[[0,1]]);
+   else{const V=l.W*k;scene(ctx,cv.width,cv.height,cam.x,cam.y,V,L,[[sel-1,1],[sel,+$('#op').value/100]]);
+    ctx.strokeStyle='#ff0';ctx.lineWidth=1;const f=cv.width/V;ctx.strokeRect(cv.width/2+(l.x-cam.x)*f-l.W*f/2,cv.height/2+(l.y-cam.y)*f-l.H*f/2,l.W*f,l.H*f)}}
+  else{const D=dur();let u;if(playing){u=((now-pt0)/1000)%D;$('#sc').value=u/D*1000}else u=$('#sc').value/1000*D;frame(ctx,cv.width,cv.height,u,L)}}
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+function setView(v){view=v;$('#vA').classList.toggle('on',v=='A');$('#vP').classList.toggle('on',v=='P');$('#alRow').hidden=v!='A';$('#plRow').hidden=v!='P'}
+$('#vA').onclick=()=>setView('A');$('#vP').onclick=()=>{setView('P');pt0=performance.now()};
+$('#pp').onclick=e=>{playing=!playing;e.target.textContent=playing?'Pause':'Play';if(playing)pt0=performance.now()-$('#sc').value/1000*dur()*1000};
+$('#sc').oninput=()=>{playing=false;$('#pp').textContent='Play'};
+
+$('#akr').oninput=()=>$('#akv').textContent=AK()+'×';
+$('#ak').onchange=e=>{if(e.target.value){$('#akr').value=e.target.value;$('#akr').oninput();e.target.value=''}};
+cv.addEventListener('wheel',e=>{if(view!='A')return;e.preventDefault();$('#akr').value=clamp(AK()*(e.deltaY>0?1.1:1/1.1),1.2,20);$('#akr').oninput()},{passive:false});
+/* alignment: drag + keys */
+function nudge(px,py){if(view!='A'||sel<1)return;const L=layout(),p=L[sel-1],V=L[sel].W*AK(),f=V/cv.width,im=imgs[sel];
+ im.dx+=px*f/p.W;im.dy+=py*f/p.H;info()}
+function info(){const L=layout(),p=L[sel-1];if(p)$('#st2').textContent=`Image ${sel+1} centre offset from image ${sel}: ${(imgs[sel].dx*p.W).toFixed(1)}, ${(imgs[sel].dy*p.H).toFixed(1)} px (of image ${sel}).`}
+let dr=null;
+cv.onpointerdown=e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.focus()};
+cv.onpointermove=e=>{if(!dr)return;const r=cv.getBoundingClientRect(),k=cv.width/r.width;nudge((e.clientX-dr[0])*k,(e.clientY-dr[1])*k);dr=[e.clientX,e.clientY]};
+cv.onpointerup=()=>dr=null;
+cv.onkeydown=e=>{const s=e.shiftKey?10:1,m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(m){e.preventDefault();nudge(...m)}};
+
+/* ---------- GIF encoder (256-grey palette) ---------- */
+function lzw(ix){const out=[];let cur=0,nb=0,cs=9,next=258;const dict=new Map();
+ const emit=(c,n)=>{cur|=c<<nb;nb+=n;while(nb>=8){out.push(cur&255);cur>>>=8;nb-=8}};
+ emit(256,cs);let p=ix[0];
+ for(let i=1;i<ix.length;i++){const c=ix[i],k=p*256+c,v=dict.get(k);
+  if(v!==undefined){p=v;continue}
+  emit(p,cs);
+  if(next<4096){dict.set(k,next);if(next===(1<<cs))cs++;next++}else{emit(256,cs);dict.clear();cs=9;next=258}
+  p=c}
+ emit(p,cs);if(next===(1<<cs)&&cs<12)cs++;emit(257,cs);if(nb)out.push(cur&255);
+ const blocks=[];for(let i=0;i<out.length;i+=255){const b=out.slice(i,i+255);blocks.push(b.length,...b)}blocks.push(0);return Uint8Array.from(blocks)}
+const w16=v=>[v&255,v>>8&255];
+async function makeGIF(){
+ const W=+$('#ew').value,Hh=Math.round(W*imgs[0].h/imgs[0].w),c=document.createElement('canvas');c.width=W;c.height=Hh;
+ const x=c.getContext('2d',{willReadFrequently:true}),fps=+$('#fps').value,D=dur(),N=Math.max(2,Math.round(D*fps)),dl=Math.max(2,Math.round(100/fps)),L=layout();
+ const parts=[Uint8Array.from([...'GIF89a'].map(ch=>ch.charCodeAt(0)).concat(w16(W),w16(Hh),[0xF7,0,0]))];
+ const pal=new Uint8Array(768);for(let i=0;i<256;i++)pal.fill(i,i*3,i*3+3);parts.push(pal);
+ parts.push(Uint8Array.from([0x21,0xFF,11,...'NETSCAPE2.0'].map(v=>typeof v=='string'?v.charCodeAt(0):v).concat([3,1,0,0,0])));
+ let pend=null;
+ const flush=()=>{if(!pend)return;parts.push(Uint8Array.from([0x21,0xF9,4,0,...w16(pend.d),0,0,0x2C,0,0,0,0,...w16(W),...w16(Hh),0,8]),lzw(pend.ix))};
+ for(let f=0;f<N;f++){
+  frame(x,W,Hh,f/(N-1)*D,L);const d=x.getImageData(0,0,W,Hh).data,ix=new Uint8Array(W*Hh);
+  for(let i=0;i<ix.length;i++)ix[i]=(d[4*i]*.299+d[4*i+1]*.587+d[4*i+2]*.114)|0;
+  if(pend&&pend.ix.every((v,i)=>v===ix[i]))pend.d+=dl;else{flush();pend={ix,d:dl}}
+  if(f%4==0){st(`Encoding GIF ${Math.round(f/N*100)}%`);await new Promise(r=>setTimeout(r))}}
+ flush();parts.push(Uint8Array.from([0x3B]));return new Blob(parts,{type:'image/gif'})}
+
+async function makeVideo(){
+ const W=+$('#ew').value,Hh=Math.round(W*imgs[0].h/imgs[0].w),c=document.createElement('canvas');c.width=W;c.height=Hh;
+ const x=c.getContext('2d'),fps=+$('#fps').value,D=dur(),L=layout();
+ const mt=['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+ if(!mt)throw'MediaRecorder video not supported in this browser';
+ const rec=new MediaRecorder(c.captureStream(fps),{mimeType:mt,videoBitsPerSecond:10e6}),ch=[];
+ rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ const done=new Promise(r=>rec.onstop=r);rec.start();const t0=performance.now();
+ await new Promise(res=>{const s=n=>{const u=(n-t0)/1000;frame(x,W,Hh,Math.min(u,D),L);st(`Recording video ${Math.min(100,Math.round(u/D*100))}%`);u<D?requestAnimationFrame(s):res()};requestAnimationFrame(s)});
+ await new Promise(r=>setTimeout(r,200));rec.stop();await done;
+ return new Blob(ch,{type:mt.split(';')[0]})}
+
+async function run(kind){
+ if(imgs.length<2){st('Load at least two images.');return}
+ $('#bg').disabled=$('#bv').disabled=true;
+ try{const b=kind=='gif'?await makeGIF():await makeVideo(),url=URL.createObjectURL(b),ext=kind=='gif'?'gif':b.type.includes('mp4')?'mp4':'webm';
+  const o=$('#out');o.innerHTML=kind=='gif'?`<img src="${url}">`:`<video src="${url}" controls loop muted autoplay playsinline></video>`;
+  const sv=document.createElement('button');sv.textContent=`Save ${ext.toUpperCase()} (${(b.size/1048576).toFixed(1)} MB)`;sv.style.marginTop='6px';
+  sv.onclick=async()=>{try{const dl=await claude.use('downloads');if(!dl)throw 0;await dl.save({filename:'sem-zoom.'+ext,data:b})}catch(e){if(!e||e.code!='declined'){const a=document.createElement('a');a.href=url;a.download='sem-zoom.'+ext;a.click()}}};
+  o.appendChild(sv);st('Done.')}
+ catch(e){st('Export failed: '+(e.message||e))}
+ $('#bg').disabled=$('#bv').disabled=false}
+$('#bg').onclick=()=>run('gif');$('#bv').onclick=()=>run('video');
+['hold','trans','mode','dir'].forEach(i=>$('#'+i).onchange=()=>pt0=performance.now());
+</script></body></html>
